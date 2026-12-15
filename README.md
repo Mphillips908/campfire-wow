@@ -1,0 +1,42 @@
+# Campfire
+
+A between-quests planning companion addon for **WoW Forever**.
+
+Campfire records your bags, bank (when open), gold, and equipped gear into
+SavedVariables. The game writes that file to disk on logout and `/reload`;
+your own planning tools (an AI assistant, a spreadsheet, a script) read it
+from there and help you plan quests, gear, professions, and auction-house
+buys between sessions.
+
+## What it does not do
+
+- No automation or input simulation
+- No combat or rotation advice in-game
+- No network access (the addon sandbox has none)
+- No client modification, memory reading, or overlays
+- No ads, no donation asks in-game
+
+Planning only, in the open. The code is short enough to read in one sitting.
+
+## Install
+
+1. Download `Campfire.zip` and unzip it.
+2. Put the `Campfire` folder in
+   `World of Warcraft/_forever_/Interface/AddOns/`
+   (so the path is `AddOns/Campfire/Campfire.toc`).
+3. Restart the game and enable Campfire on the character-select AddOns list.
+
+## Use
+
+- `/campfire` — record now and print a summary.
+- `/campfire save` — record and `/reload`, which writes SavedVariables to disk.
+- `/campfire button` — toggle a small "Campfire: Save" button.
+
+Data lands in
+`WTF/Account/<account>/SavedVariables/Campfire.lua`
+as `CampfireDB["Name-Realm"]` with `bags`, `bank`, `equipped`, `money`
+(copper), `level`, `class`, and timestamps.
+
+## License
+
+MIT. Free forever, visible code, per Blizzard's addon policy.
