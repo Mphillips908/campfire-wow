@@ -84,7 +84,7 @@ Your AI assembles it:
    - `WATCH` + `WATCH_IDS`: AH watchlist item names and verified item
      IDs (name search misses some Forever items; IDs are reliable —
      verify each ID against a known AH listing before trusting it).
-   - `ALLIANCE` / `BLACKWATER`: auction house IDs for your realm.
+   - Auction house IDs for your realm's houses.
 2. In `worker.js`, replace `__HTML__` with the full `index.html` as a
    JSON string, and `__SHARED__` with the shared report code extracted
    from `index.html` (the script segment from `const CHARS` to just
@@ -181,8 +181,8 @@ manually. Nobody else should ever hold your data or keys.
   `/achievements`, `/achievements/statistics`, `/appearance`,
   `/character-media`
 - AH, namespace `dynamic-forever-us`:
-  `/data/wow/ruleset/2/auctions/{house}` (Alliance 110/111/119/123,
-  Blackwater 116/117/121/125 on the original realm; verify yours)
+  `/data/wow/ruleset/2/auctions/{house}` (house IDs vary by realm;
+  look yours up before wiring the watchlist)
 - Item search fallback, namespace `static-forever-us`:
   `/data/wow/search/item?name.en_US=...`
 
