@@ -1,6 +1,7 @@
 -- Campfire: between-quests planning data collector for WoW Forever.
--- Records bags, bank (when open), gold, and equipped gear into
--- SavedVariables. The game writes SavedVariables to disk on logout
+-- Records bags, bank (when open), gold, equipped gear, quest log,
+-- professions, talents, XP and rested XP into SavedVariables.
+-- The game writes SavedVariables to disk on logout
 -- and /reload; your own tools read the file from there.
 -- No automation, no combat calls, no network, no client modification.
 
@@ -55,6 +56,80 @@ local function scanEquipped()
     return gear
 end
 
+local PROFESSIONS = {
+    Alchemy = true, Blacksmithing = true, Enchanting = true,
+    Engineering = true, Herbalism = true, Leatherworking = true,
+    Mining = true, Skinning = true, Tailoring = true,
+    Cooking = true, Fishing = true, ["First Aid"] = true,
+}
+
+local function scanProfessions()
+    local profs = {}
+    if not GetNumSkillLines then return profs end
+    for i = 1, GetNumSkillLines() do
+        local name, isHeader, _, rank, _, _, maxRank = GetSkillLineInfo(i)
+        if name and not isHeader and PROFESSIONS[name] then
+            profs[#profs + 1] = { name = name, rank = rank, maxRank = maxRank }
+        end
+    end
+    return profs
+end
+
+local function scanQuests()
+    local quests = {}
+    if not GetNumQuestLogEntries then return quests end
+    local _, numQuests = GetNumQuestLogEntries()
+    for i = 1, GetNumQuestLogEntries() do
+        local title, level, _, isHeader, _, isComplete, _, questID = GetQuestLogTitle(i)
+        if title and not isHeader then
+            quests[#quests + 1] = {
+                title = title, level = level, questID = questID,
+                complete = isComplete and true or false,
+            }
+        end
+    end
+    return quests, numQuests
+end
+
+local function scanTalents()
+    local tabs = {}
+    if not GetNumTalentTabs then return tabs end
+    for tab = 1, GetNumTalentTabs() do
+        local tabName, _, pointsSpent = GetTalentTabInfo(tab)
+        local talents = {}
+        for i = 1, GetNumTalents(tab) do
+            local name, _, tier, column, rank, maxRank = GetTalentInfo(tab, i)
+            if name then
+                talents[#talents + 1] = {
+                    name = name, tier = tier, column = column,
+                    rank = rank, maxRank = maxRank,
+                }
+            end
+        end
+        tabs[#tabs + 1] = { name = tabName, pointsSpent = pointsSpent, talents = talents }
+    end
+    return tabs
+end
+
+-- Known recipes, only readable while a profession window has been
+-- opened this session; stored per profession, never overwritten empty.
+local function scanRecipes(entry)
+    if not GetNumTradeSkills or not GetTradeSkillLine then return end
+    local ok, line = pcall(GetTradeSkillLine)
+    if not ok or not line then return end
+    local recipes = {}
+    for i = 1, GetNumTradeSkills() do
+        local name, kind = GetTradeSkillInfo(i)
+        if name and kind ~= "header" then
+            recipes[#recipes + 1] = name
+        end
+    end
+    if #recipes > 0 then
+        entry.recipes = entry.recipes or {}
+        entry.recipes[line] = recipes
+    end
+end
+
 local function scan(includeBank)
     local name, realm = UnitFullName("player")
     local key = (name or "?") .. "-" .. (realm or "?")
@@ -74,6 +149,23 @@ local function scan(includeBank)
     if #bags > 0 or not entry.bags then entry.bags = bags end
     local equipped = scanEquipped()
     if #equipped > 0 or not entry.equipped then entry.equipped = equipped end
+    -- XP / rested: the real in-game values (the API only estimates rested).
+    entry.xp = UnitXP("player")
+    entry.xpMax = UnitXPMax("player")
+    entry.restedXP = GetXPExhaustion and GetXPExhaustion() or nil
+    entry.resting = IsResting and IsResting() and true or false
+    -- Same empty-scan guard as bags: quest/profession/talent APIs can
+    -- read empty during login transitions; keep the last good copy.
+    local quests, numQuests = scanQuests()
+    if #quests > 0 or not entry.quests then
+        entry.quests = quests
+        entry.questCount = numQuests
+    end
+    local profs = scanProfessions()
+    if #profs > 0 or not entry.professions then entry.professions = profs end
+    local talents = scanTalents()
+    if #talents > 0 or not entry.talents then entry.talents = talents end
+    scanRecipes(entry)
     entry.updatedAt = time()
     if includeBank then
         local bank = {}
@@ -93,6 +185,12 @@ frame:RegisterEvent("BAG_UPDATE_DELAYED")
 frame:RegisterEvent("PLAYER_MONEY")
 frame:RegisterEvent("BANKFRAME_OPENED")
 frame:RegisterEvent("UNIT_INVENTORY_CHANGED")
+frame:RegisterEvent("QUEST_LOG_UPDATE")
+frame:RegisterEvent("SKILL_LINES_CHANGED")
+frame:RegisterEvent("CHARACTER_POINTS_CHANGED")
+frame:RegisterEvent("PLAYER_XP_UPDATE")
+frame:RegisterEvent("UPDATE_EXHAUSTION")
+frame:RegisterEvent("TRADE_SKILL_UPDATE")
 -- No PLAYER_LOGOUT scan: APIs read empty then; the table is already
 -- current from the events above and SavedVariables writes it as-is.
 frame:SetScript("OnEvent", function(_, event)
@@ -126,8 +224,8 @@ SlashCmdList["CAMPFIRE"] = function(msg)
         ReloadUI()
     else
         local entry = scan(false)
-        print(("Campfire: recorded %d bag items, %dg %ds %dc. /campfire save writes it to disk now; logout also saves."):format(
-            #entry.bags,
+        print(("Campfire: recorded %d bag items, %d quests, %d professions, %dg %ds %dc. /campfire save writes it to disk now; logout also saves."):format(
+            #entry.bags, #(entry.quests or {}), #(entry.professions or {}),
             math.floor(entry.money / 10000),
             math.floor(entry.money / 100) % 100,
             entry.money % 100))

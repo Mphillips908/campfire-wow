@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Campfire
-## Notes: Records your bags, bank, gold and equipped gear to SavedVariables so your own planning tools can read them after logout or /reload. Planning only: no automation, no combat help, no network.
+## Notes: Records your bags, bank, gold, equipped gear, quest log, professions, talents, XP and rested XP to SavedVariables so your own planning tools can read them after logout or /reload. Planning only: no automation, no combat help, no network.
 ## Author: Mphillips908
-## Version: 0.1.1
+## Version: 0.2.0
 ## SavedVariables: CampfireDB
 Campfire.lua

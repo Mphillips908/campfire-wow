@@ -2,8 +2,8 @@
 
 A between-quests planning companion addon for **WoW Forever**.
 
-Campfire records your bags, bank (when open), gold, and equipped gear into
-SavedVariables. The game writes that file to disk on logout and `/reload`;
+Campfire records your bags, bank (when open), gold, equipped gear, quest
+log, professions, talents, XP and rested XP into SavedVariables. The game writes that file to disk on logout and `/reload`;
 your own planning tools (an AI assistant, a spreadsheet, a script) read it
 from there and help you plan quests, gear, professions, and auction-house
 buys between sessions.
@@ -35,7 +35,9 @@ Planning only, in the open. The code is short enough to read in one sitting.
 Data lands in
 `WTF/Account/<account>/SavedVariables/Campfire.lua`
 as `CampfireDB["Name-Realm"]` with `bags`, `bank`, `equipped`, `money`
-(copper), `level`, `class`, and timestamps.
+(copper), `quests`, `professions`, `talents`, `xp`, `restedXP`, `level`,
+`class`, and timestamps. Known `recipes` are recorded per profession once
+you open that profession window.
 
 ## License
 
