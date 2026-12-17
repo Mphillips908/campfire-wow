@@ -325,6 +325,18 @@ local function scan(includeBank)
         hasSpecInfo = C_SpecializationInfo and true or false,
         hasTradeSkillUI = C_TradeSkillUI and true or false,
     }
+    -- Name every function the talent namespaces expose, so a tree
+    -- living outside the active config can be found by name.
+    local function fnNames(ns)
+        local names = {}
+        if type(ns) == "table" then
+            for k in pairs(ns) do names[#names + 1] = tostring(k) end
+            table.sort(names)
+        end
+        return names
+    end
+    entry.debug.classTalentsFns = fnNames(C_ClassTalents)
+    entry.debug.traitsFns = fnNames(C_Traits)
     entry.updatedAt = time()
     if includeBank then
         local bank = {}
@@ -338,7 +350,7 @@ local function scan(includeBank)
     return entry
 end
 
-local VERSION = "0.2.7"
+local VERSION = "0.2.8"
 local button -- assigned below; re-shown on entering world
 
 -- A scan error must never kill the addon silently: report it in chat
