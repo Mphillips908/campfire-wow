@@ -144,6 +144,22 @@ local function scanTalents()
                 end
             end
         end
+        -- Every config type, too: extra systems (legacy tree) may be
+        -- registered under a different TraitConfigType entirely.
+        if C_Traits.GetConfigsByType then
+            for configType = 1, 8 do
+                local okIDs, ids = pcall(C_Traits.GetConfigsByType, configType)
+                if okIDs and ids then
+                    for _, id in ipairs(ids) do
+                        local dup = false
+                        for _, existing in ipairs(configIDs) do
+                            if existing == id then dup = true break end
+                        end
+                        if not dup then configIDs[#configIDs + 1] = id end
+                    end
+                end
+            end
+        end
         local seenTrees = {}
         for _, configID in ipairs(configIDs) do
             local okCfg, cfg = pcall(C_Traits.GetConfigInfo, configID)
@@ -350,7 +366,7 @@ local function scan(includeBank)
     return entry
 end
 
-local VERSION = "0.2.8"
+local VERSION = "0.2.9"
 local button -- assigned below; re-shown on entering world
 
 -- A scan error must never kill the addon silently: report it in chat
