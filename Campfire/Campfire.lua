@@ -6,6 +6,7 @@
 -- No automation, no combat calls, no network, no client modification.
 
 CampfireDB = CampfireDB or {}
+CampfireSettings = CampfireSettings or {}
 
 local GetNumSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
 local GetItemInfo = (C_Container and C_Container.GetContainerItemInfo) or nil
@@ -179,7 +180,7 @@ local function scan(includeBank)
     return entry
 end
 
-local VERSION = "0.2.2"
+local VERSION = "0.2.3"
 local button -- assigned below; re-shown on entering world
 
 -- A scan error must never kill the addon silently: report it in chat
@@ -246,11 +247,35 @@ end
 -- writes SavedVariables to disk for your planning tools to read.
 button = CreateFrame("Button", "CampfireReloadButton", UIParent, "UIPanelButtonTemplate")
 button:SetSize(140, 24)
-button:SetPoint("TOP", UIParent, "TOP", 0, -8)
+if CampfireSettings.buttonX and CampfireSettings.buttonY then
+    button:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
+        CampfireSettings.buttonX, CampfireSettings.buttonY)
+else
+    button:SetPoint("TOP", UIParent, "TOP", 0, -8)
+end
 button:SetFrameStrata("DIALOG")
 button:SetFrameLevel(100)
 button:SetText("Campfire: Check All")
+-- Draggable: click-and-hold to move it anywhere; position is saved
+-- and restored next login. A drag doesn't count as a press.
+button:SetMovable(true)
+button:RegisterForDrag("LeftButton")
+local dragMoved = false
+button:SetScript("OnDragStart", function(self)
+    dragMoved = false
+    self:StartMoving()
+end)
+button:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local x, y = self:GetCenter()
+    if x and y then
+        CampfireSettings.buttonX = x
+        CampfireSettings.buttonY = y
+    end
+    dragMoved = true
+end)
 button:SetScript("OnClick", function()
+    if dragMoved then dragMoved = false return end
     local bankOpen = BankFrame and BankFrame:IsShown()
     local entry = safeScan(bankOpen and true or false)
     if entry then print(summary(entry) .. " Saving to disk...") end
