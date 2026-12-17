@@ -121,6 +121,53 @@ end
 
 local function scanTalents()
     local tabs = {}
+    -- Retail traits system (C_ClassTalents / C_Traits): walk the active
+    -- config's trees and record every node's purchased ranks.
+    if C_ClassTalents and C_Traits and C_ClassTalents.GetActiveConfigID then
+        local ok, configID = pcall(C_ClassTalents.GetActiveConfigID)
+        if ok and configID then
+            local okCfg, cfg = pcall(C_Traits.GetConfigInfo, configID)
+            if okCfg and cfg and cfg.treeIDs then
+                for _, treeID in ipairs(cfg.treeIDs) do
+                    local talents = {}
+                    local okNodes, nodes = pcall(C_Traits.GetTreeNodes, treeID)
+                    if okNodes and nodes then
+                        for _, nodeID in ipairs(nodes) do
+                            local okNode, node = pcall(C_Traits.GetNodeInfo, configID, nodeID)
+                            if okNode and node then
+                                local spellID, spellName
+                                local entryID = node.activeEntry and node.activeEntry.entryID
+                                    or (node.entryIDs and node.entryIDs[1])
+                                if entryID then
+                                    local okEntry, entry = pcall(C_Traits.GetEntryInfo, configID, entryID)
+                                    if okEntry and entry and entry.definitionID then
+                                        local okDef, def = pcall(C_Traits.GetDefinitionInfo, entry.definitionID)
+                                        if okDef and def then spellID = def.spellID end
+                                    end
+                                end
+                                if spellID and C_Spell and C_Spell.GetSpellName then
+                                    local okName, n = pcall(C_Spell.GetSpellName, spellID)
+                                    if okName then spellName = n end
+                                end
+                                talents[#talents + 1] = {
+                                    nodeID = nodeID,
+                                    name = spellName,
+                                    spellID = spellID,
+                                    rank = node.ranksPurchased or 0,
+                                    maxRank = node.maxRanks,
+                                    posX = node.posX, posY = node.posY,
+                                }
+                            end
+                        end
+                    end
+                    if #talents > 0 then
+                        tabs[#tabs + 1] = { name = "Tree " .. treeID, treeID = treeID, talents = talents }
+                    end
+                end
+            end
+        end
+        if #tabs > 0 then return tabs end
+    end
     -- Retail grid API (tier/column) if the Classic tab API is absent.
     if not GetNumTalentTabs and GetTalentInfo then
         local talents = {}
@@ -162,6 +209,31 @@ end
 -- Known recipes, only readable while a profession window has been
 -- opened this session; stored per profession, never overwritten empty.
 local function scanRecipes(entry)
+    -- Retail tradeskill UI: readable while a profession window is open.
+    if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs then
+        local okIDs, ids = pcall(C_TradeSkillUI.GetAllRecipeIDs)
+        if okIDs and ids and #ids > 0 then
+            local line
+            if C_TradeSkillUI.GetBaseProfessionInfo then
+                local okInfo, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+                if okInfo and info then line = info.professionName end
+            end
+            local recipes = {}
+            for _, recipeID in ipairs(ids) do
+                local name
+                if C_TradeSkillUI.GetRecipeInfo then
+                    local okInfo, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipeID)
+                    if okInfo and info then name = info.name end
+                end
+                recipes[#recipes + 1] = { recipeID = recipeID, name = name }
+            end
+            if #recipes > 0 and line then
+                entry.recipes = entry.recipes or {}
+                entry.recipes[line] = recipes
+                return
+            end
+        end
+    end
     if not GetNumTradeSkills or not GetTradeSkillLine then return end
     local ok, line = pcall(GetTradeSkillLine)
     if not ok or not line then return end
@@ -242,7 +314,7 @@ local function scan(includeBank)
     return entry
 end
 
-local VERSION = "0.2.5"
+local VERSION = "0.2.6"
 local button -- assigned below; re-shown on entering world
 
 -- A scan error must never kill the addon silently: report it in chat
