@@ -66,6 +66,18 @@ local PROFESSIONS = {
 
 local function scanProfessions()
     local profs = {}
+    -- Modern API first (Forever client), Classic skill lines as fallback.
+    if GetProfessions and GetProfessionInfo then
+        for _, idx in ipairs({ GetProfessions() }) do
+            if idx then
+                local name, _, rank, maxRank = GetProfessionInfo(idx)
+                if name and PROFESSIONS[name] then
+                    profs[#profs + 1] = { name = name, rank = rank, maxRank = maxRank }
+                end
+            end
+        end
+        if #profs > 0 then return profs end
+    end
     if not GetNumSkillLines then return profs end
     for i = 1, GetNumSkillLines() do
         local name, isHeader, _, rank, _, _, maxRank = GetSkillLineInfo(i)
@@ -78,6 +90,21 @@ end
 
 local function scanQuests()
     local quests = {}
+    -- Modern API first (Forever client), Classic quest log as fallback.
+    if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo then
+        local numEntries, numQuests = C_QuestLog.GetNumQuestLogEntries()
+        for i = 1, numEntries or 0 do
+            local info = C_QuestLog.GetInfo(i)
+            if info and info.title and not info.isHeader then
+                quests[#quests + 1] = {
+                    title = info.title, level = info.level,
+                    questID = info.questID,
+                    complete = info.isComplete and true or false,
+                }
+            end
+        end
+        if #quests > 0 then return quests, numQuests end
+    end
     if not GetNumQuestLogEntries then return quests end
     local _, numQuests = GetNumQuestLogEntries()
     for i = 1, GetNumQuestLogEntries() do
@@ -167,6 +194,16 @@ local function scan(includeBank)
     local talents = scanTalents()
     if #talents > 0 or not entry.talents then entry.talents = talents end
     scanRecipes(entry)
+    -- Diagnostics: which APIs this client actually exposes, so an
+    -- empty scan explains itself instead of failing silently.
+    entry.debug = {
+        questEntries = (C_QuestLog and C_QuestLog.GetNumQuestLogEntries
+            and select(1, C_QuestLog.GetNumQuestLogEntries()))
+            or (GetNumQuestLogEntries and select(1, GetNumQuestLogEntries())) or -1,
+        skillLines = GetNumSkillLines and GetNumSkillLines() or -1,
+        hasGetProfessions = GetProfessions and true or false,
+        talentTabs = GetNumTalentTabs and GetNumTalentTabs() or -1,
+    }
     entry.updatedAt = time()
     if includeBank then
         local bank = {}
@@ -180,7 +217,7 @@ local function scan(includeBank)
     return entry
 end
 
-local VERSION = "0.2.3"
+local VERSION = "0.2.4"
 local button -- assigned below; re-shown on entering world
 
 -- A scan error must never kill the addon silently: report it in chat
