@@ -179,34 +179,55 @@ local function scan(includeBank)
     return entry
 end
 
+local VERSION = "0.2.2"
+local button -- assigned below; re-shown on entering world
+
+-- A scan error must never kill the addon silently: report it in chat
+-- once and keep the button/slash command alive.
+local scanErrorShown = false
+local function safeScan(includeBank)
+    local ok, entry = pcall(scan, includeBank)
+    if not ok then
+        if not scanErrorShown then
+            scanErrorShown = true
+            print("Campfire: scan error (please report): " .. tostring(entry))
+        end
+        return nil
+    end
+    return entry
+end
+
 local frame = CreateFrame("Frame")
-frame:RegisterEvent("PLAYER_LOGIN")
-frame:RegisterEvent("BAG_UPDATE_DELAYED")
-frame:RegisterEvent("PLAYER_MONEY")
-frame:RegisterEvent("BANKFRAME_OPENED")
-frame:RegisterEvent("UNIT_INVENTORY_CHANGED")
-frame:RegisterEvent("QUEST_LOG_UPDATE")
-frame:RegisterEvent("SKILL_LINES_CHANGED")
-frame:RegisterEvent("CHARACTER_POINTS_CHANGED")
-frame:RegisterEvent("PLAYER_XP_UPDATE")
-frame:RegisterEvent("UPDATE_EXHAUSTION")
-frame:RegisterEvent("TRADE_SKILL_UPDATE")
--- No PLAYER_LOGOUT scan: APIs read empty then; the table is already
--- current from the events above and SavedVariables writes it as-is.
-frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+-- pcall each registration: one unknown event name on a given client
+-- must not abort the rest of the file (button, slash command).
+for _, event in ipairs({
+    "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "PLAYER_MONEY",
+    "BANKFRAME_OPENED", "UNIT_INVENTORY_CHANGED", "QUEST_LOG_UPDATE",
+    "SKILL_LINES_CHANGED", "CHARACTER_POINTS_CHANGED",
+    "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "TRADE_SKILL_UPDATE",
+    -- No PLAYER_LOGOUT scan: APIs read empty then; the table is
+    -- already current and SavedVariables writes it as-is.
+    "PLAYER_ENTERING_WORLD",
+}) do
+    pcall(frame.RegisterEvent, frame, event)
+end
 frame:SetScript("OnEvent", function(_, event)
-    if event == "BANKFRAME_OPENED" then
-        scan(true)
+    if event == "PLAYER_LOGIN" then
+        print("Campfire v" .. VERSION .. " loaded. Button at top center, or /campfire.")
+        safeScan(false)
+    elseif event == "BANKFRAME_OPENED" then
+        safeScan(true)
     elseif event == "PLAYER_ENTERING_WORLD" then
+        if button then button:Show() end
         -- Quest/profession/talent APIs can read empty in the first
         -- moments after login; scan again once the world settles.
         if C_Timer and C_Timer.After then
-            C_Timer.After(3, function() scan(false) end)
+            C_Timer.After(3, function() safeScan(false) end)
         else
-            scan(false)
+            safeScan(false)
         end
     else
-        scan(false)
+        safeScan(false)
     end
 end)
 
@@ -223,14 +244,16 @@ end
 -- open, gold, equipped, quests, professions, talents, XP/rested,
 -- known recipes), prints what it found, then reloads so the game
 -- writes SavedVariables to disk for your planning tools to read.
-local button = CreateFrame("Button", "CampfireReloadButton", UIParent, "UIPanelButtonTemplate")
+button = CreateFrame("Button", "CampfireReloadButton", UIParent, "UIPanelButtonTemplate")
 button:SetSize(140, 24)
 button:SetPoint("TOP", UIParent, "TOP", 0, -8)
+button:SetFrameStrata("DIALOG")
+button:SetFrameLevel(100)
 button:SetText("Campfire: Check All")
 button:SetScript("OnClick", function()
     local bankOpen = BankFrame and BankFrame:IsShown()
-    local entry = scan(bankOpen and true or false)
-    print(summary(entry) .. " Saving to disk...")
+    local entry = safeScan(bankOpen and true or false)
+    if entry then print(summary(entry) .. " Saving to disk...") end
     ReloadUI()
 end)
 button:Show()
@@ -242,11 +265,13 @@ SlashCmdList["CAMPFIRE"] = function(msg)
         if button:IsShown() then button:Hide() else button:Show() end
         print("Campfire: save button " .. (button:IsShown() and "shown" or "hidden") .. ".")
     elseif msg == "save" then
-        local entry = scan(BankFrame and BankFrame:IsShown() and true or false)
-        print(summary(entry) .. " Saving to disk...")
+        local entry = safeScan(BankFrame and BankFrame:IsShown() and true or false)
+        if entry then print(summary(entry) .. " Saving to disk...") end
         ReloadUI()
     else
-        local entry = scan(false)
-        print(summary(entry) .. " Press the Campfire button or /campfire save to write it to disk; logout also saves.")
+        local entry = safeScan(false)
+        if entry then
+            print(summary(entry) .. " Press the Campfire button or /campfire save to write it to disk; logout also saves.")
+        end
     end
 end
