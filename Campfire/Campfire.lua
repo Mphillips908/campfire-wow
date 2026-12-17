@@ -121,6 +121,26 @@ end
 
 local function scanTalents()
     local tabs = {}
+    -- Retail grid API (tier/column) if the Classic tab API is absent.
+    if not GetNumTalentTabs and GetTalentInfo then
+        local talents = {}
+        for tier = 1, 10 do
+            for column = 1, 4 do
+                local ok, name, _, _, selected, available = pcall(GetTalentInfo, tier, column, 1)
+                if ok and name then
+                    talents[#talents + 1] = {
+                        name = name, tier = tier, column = column,
+                        rank = selected and 1 or 0, maxRank = 1,
+                        available = available and true or false,
+                    }
+                end
+            end
+        end
+        if #talents > 0 then
+            tabs[#tabs + 1] = { name = "Talents", talents = talents }
+            return tabs
+        end
+    end
     if not GetNumTalentTabs then return tabs end
     for tab = 1, GetNumTalentTabs() do
         local tabName, _, pointsSpent = GetTalentTabInfo(tab)
@@ -203,6 +223,11 @@ local function scan(includeBank)
         skillLines = GetNumSkillLines and GetNumSkillLines() or -1,
         hasGetProfessions = GetProfessions and true or false,
         talentTabs = GetNumTalentTabs and GetNumTalentTabs() or -1,
+        hasGetTalentInfo = GetTalentInfo and true or false,
+        hasClassTalents = C_ClassTalents and true or false,
+        hasTraits = C_Traits and true or false,
+        hasSpecInfo = C_SpecializationInfo and true or false,
+        hasTradeSkillUI = C_TradeSkillUI and true or false,
     }
     entry.updatedAt = time()
     if includeBank then
@@ -217,7 +242,7 @@ local function scan(includeBank)
     return entry
 end
 
-local VERSION = "0.2.4"
+local VERSION = "0.2.5"
 local button -- assigned below; re-shown on entering world
 
 -- A scan error must never kill the addon silently: report it in chat
