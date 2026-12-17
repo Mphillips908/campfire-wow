@@ -193,25 +193,47 @@ frame:RegisterEvent("UPDATE_EXHAUSTION")
 frame:RegisterEvent("TRADE_SKILL_UPDATE")
 -- No PLAYER_LOGOUT scan: APIs read empty then; the table is already
 -- current from the events above and SavedVariables writes it as-is.
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:SetScript("OnEvent", function(_, event)
     if event == "BANKFRAME_OPENED" then
         scan(true)
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- Quest/profession/talent APIs can read empty in the first
+        -- moments after login; scan again once the world settles.
+        if C_Timer and C_Timer.After then
+            C_Timer.After(3, function() scan(false) end)
+        else
+            scan(false)
+        end
     else
         scan(false)
     end
 end)
 
--- Small reload button: writes SavedVariables to disk on demand so a
--- companion app can pick up fresh data without logging out.
+local function summary(entry)
+    return ("Campfire: recorded %d bag items, %d quests, %d professions, %d talent trees, rested %d XP, %dg %ds %dc."):format(
+        #(entry.bags or {}), #(entry.quests or {}), #(entry.professions or {}),
+        #(entry.talents or {}), entry.restedXP or 0,
+        math.floor((entry.money or 0) / 10000),
+        math.floor((entry.money or 0) / 100) % 100,
+        (entry.money or 0) % 100)
+end
+
+-- The Campfire button: one press checks EVERYTHING (bags, bank if
+-- open, gold, equipped, quests, professions, talents, XP/rested,
+-- known recipes), prints what it found, then reloads so the game
+-- writes SavedVariables to disk for your planning tools to read.
 local button = CreateFrame("Button", "CampfireReloadButton", UIParent, "UIPanelButtonTemplate")
-button:SetSize(120, 24)
+button:SetSize(140, 24)
 button:SetPoint("TOP", UIParent, "TOP", 0, -8)
-button:SetText("Campfire: Save")
+button:SetText("Campfire: Check All")
 button:SetScript("OnClick", function()
-    scan(false)
+    local bankOpen = BankFrame and BankFrame:IsShown()
+    local entry = scan(bankOpen and true or false)
+    print(summary(entry) .. " Saving to disk...")
     ReloadUI()
 end)
-button:Hide()
+button:Show()
 
 SLASH_CAMPFIRE1 = "/campfire"
 SlashCmdList["CAMPFIRE"] = function(msg)
@@ -220,14 +242,11 @@ SlashCmdList["CAMPFIRE"] = function(msg)
         if button:IsShown() then button:Hide() else button:Show() end
         print("Campfire: save button " .. (button:IsShown() and "shown" or "hidden") .. ".")
     elseif msg == "save" then
-        scan(false)
+        local entry = scan(BankFrame and BankFrame:IsShown() and true or false)
+        print(summary(entry) .. " Saving to disk...")
         ReloadUI()
     else
         local entry = scan(false)
-        print(("Campfire: recorded %d bag items, %d quests, %d professions, %dg %ds %dc. /campfire save writes it to disk now; logout also saves."):format(
-            #entry.bags, #(entry.quests or {}), #(entry.professions or {}),
-            math.floor(entry.money / 10000),
-            math.floor(entry.money / 100) % 100,
-            entry.money % 100))
+        print(summary(entry) .. " Press the Campfire button or /campfire save to write it to disk; logout also saves.")
     end
 end

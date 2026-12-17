@@ -30,7 +30,9 @@ Planning only, in the open. The code is short enough to read in one sitting.
 
 - `/campfire` — record now and print a summary.
 - `/campfire save` — record and `/reload`, which writes SavedVariables to disk.
-- `/campfire button` — toggle a small "Campfire: Save" button.
+- The **Campfire: Check All** button (top of screen) — one press records
+  everything, prints a summary, and reloads to write the file to disk.
+- `/campfire button` — show/hide that button.
 
 Data lands in
 `WTF/Account/<account>/SavedVariables/Campfire.lua`
