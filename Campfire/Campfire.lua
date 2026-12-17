@@ -69,8 +69,11 @@ local function scan(includeBank)
     entry.level = UnitLevel("player")
     local money = GetMoney() -- copper; reads 0 during logout/reload
     if money > 0 or not entry.money then entry.money = money end
-    entry.bags = bags
-    entry.equipped = scanEquipped()
+    -- During logout/reload the bag/gear APIs read empty; never let an
+    -- empty scan overwrite good data (same trap as GetMoney reading 0).
+    if #bags > 0 or not entry.bags then entry.bags = bags end
+    local equipped = scanEquipped()
+    if #equipped > 0 or not entry.equipped then entry.equipped = equipped end
     entry.updatedAt = time()
     if includeBank then
         local bank = {}
@@ -89,7 +92,9 @@ frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("BAG_UPDATE_DELAYED")
 frame:RegisterEvent("PLAYER_MONEY")
 frame:RegisterEvent("BANKFRAME_OPENED")
-frame:RegisterEvent("PLAYER_LOGOUT")
+frame:RegisterEvent("UNIT_INVENTORY_CHANGED")
+-- No PLAYER_LOGOUT scan: APIs read empty then; the table is already
+-- current from the events above and SavedVariables writes it as-is.
 frame:SetScript("OnEvent", function(_, event)
     if event == "BANKFRAME_OPENED" then
         scan(true)

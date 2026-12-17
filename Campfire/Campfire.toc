@@ -2,6 +2,6 @@
 ## Title: Campfire
 ## Notes: Records your bags, bank, gold and equipped gear to SavedVariables so your own planning tools can read them after logout or /reload. Planning only: no automation, no combat help, no network.
 ## Author: Mphillips908
-## Version: 0.1.0
+## Version: 0.1.1
 ## SavedVariables: CampfireDB
 Campfire.lua
