@@ -67,7 +67,8 @@ local function scan(includeBank)
     entry.realm = realm
     entry.class = select(2, UnitClass("player"))
     entry.level = UnitLevel("player")
-    entry.money = GetMoney() -- copper
+    local money = GetMoney() -- copper; reads 0 during logout/reload
+    if money > 0 or not entry.money then entry.money = money end
     entry.bags = bags
     entry.equipped = scanEquipped()
     entry.updatedAt = time()
