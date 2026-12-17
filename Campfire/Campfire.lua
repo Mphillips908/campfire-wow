@@ -124,11 +124,33 @@ local function scanTalents()
     -- Retail traits system (C_ClassTalents / C_Traits): walk the active
     -- config's trees and record every node's purchased ranks.
     if C_ClassTalents and C_Traits and C_ClassTalents.GetActiveConfigID then
-        local ok, configID = pcall(C_ClassTalents.GetActiveConfigID)
-        if ok and configID then
+        -- Scan EVERY config for this spec, not just the active one:
+        -- extra trees (e.g. a legacy tree) may live in their own config.
+        local configIDs = {}
+        local okActive, activeID = pcall(C_ClassTalents.GetActiveConfigID)
+        if okActive and activeID then configIDs[#configIDs + 1] = activeID end
+        if C_ClassTalents.GetConfigIDsBySpecID and C_SpecializationInfo
+            and C_SpecializationInfo.GetSpecialization then
+            local okSpec, specIndex = pcall(C_SpecializationInfo.GetSpecialization)
+            if okSpec and specIndex and C_SpecializationInfo.GetSpecializationInfo then
+                local okInfo, specID = pcall(C_SpecializationInfo.GetSpecializationInfo, specIndex)
+                if okInfo and specID then
+                    local okIDs, ids = pcall(C_ClassTalents.GetConfigIDsBySpecID, specID)
+                    if okIDs and ids then
+                        for _, id in ipairs(ids) do
+                            if id ~= activeID then configIDs[#configIDs + 1] = id end
+                        end
+                    end
+                end
+            end
+        end
+        local seenTrees = {}
+        for _, configID in ipairs(configIDs) do
             local okCfg, cfg = pcall(C_Traits.GetConfigInfo, configID)
             if okCfg and cfg and cfg.treeIDs then
                 for _, treeID in ipairs(cfg.treeIDs) do
+                  if not seenTrees[treeID] then
+                    seenTrees[treeID] = true
                     local talents = {}
                     local okNodes, nodes = pcall(C_Traits.GetTreeNodes, treeID)
                     if okNodes and nodes then
@@ -161,8 +183,10 @@ local function scanTalents()
                         end
                     end
                     if #talents > 0 then
-                        tabs[#tabs + 1] = { name = "Tree " .. treeID, treeID = treeID, talents = talents }
+                        tabs[#tabs + 1] = { name = "Tree " .. treeID, treeID = treeID,
+                            configID = configID, talents = talents }
                     end
+                  end
                 end
             end
         end
@@ -314,7 +338,7 @@ local function scan(includeBank)
     return entry
 end
 
-local VERSION = "0.2.6"
+local VERSION = "0.2.7"
 local button -- assigned below; re-shown on entering world
 
 -- A scan error must never kill the addon silently: report it in chat
